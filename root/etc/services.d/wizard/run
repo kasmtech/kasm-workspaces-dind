@@ -5,12 +5,16 @@ while [[ ! -S /var/run/docker.sock ]]; do
   sleep 1
 done
 
+# Stopped from the wizard ("Stop Install Wizard"), before or after install
+if [[ -f /opt/NO_WIZARD ]]; then
+  echo "/opt/NO_WIZARD exists, install wizard disabled"
+  exec sleep infinity
+fi
+
 # First-run setup is always allowed, after install the wizard needs KASM_SETUP=true
-if [[ -L /opt/kasm/current ]]; then
-  if [[ "${KASM_SETUP}" != "true" ]] || [[ -f /opt/NO_WIZARD ]]; then
-    echo "Kasm is installed and KASM_SETUP is not 'true' (or /opt/NO_WIZARD exists), install wizard disabled"
-    exec sleep infinity
-  fi
+if [[ -L /opt/kasm/current ]] && [[ "${KASM_SETUP}" != "true" ]]; then
+  echo "Kasm is installed and KASM_SETUP is not 'true', install wizard disabled"
+  exec sleep infinity
 fi
 
 cd /wizard || exit 1

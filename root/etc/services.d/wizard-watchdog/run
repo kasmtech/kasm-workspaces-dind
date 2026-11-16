@@ -4,8 +4,9 @@ if [[ -L /opt/kasm/current ]]; then
   exec sleep infinity
 fi
 
-# Stop the wizard once the first-run install has finished
-until [[ -L /opt/kasm/current ]] && ! pgrep -f /kasm_release/install.sh &>/dev/null; do
+# The wizard writes this only after install.sh exits successfully, a failed
+# install keeps the wizard available
+until [[ -f /opt/kasm/.wizard_install_complete ]]; do
   sleep 5
 done
 
