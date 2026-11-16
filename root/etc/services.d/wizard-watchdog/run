@@ -1,0 +1,17 @@
+#!/usr/bin/with-contenv bash
+
+if [[ -L /opt/kasm/current ]]; then
+  exec sleep infinity
+fi
+
+# Stop the wizard once the first-run install has finished
+until [[ -L /opt/kasm/current ]] && ! pgrep -f /kasm_release/install.sh &>/dev/null; do
+  sleep 5
+done
+
+if [[ "${KASM_SETUP}" != "true" ]]; then
+  echo "First-run install complete, stopping install wizard"
+  pkill --signal SIGTERM -f '/usr/bin/node index.js'
+fi
+
+exec sleep infinity
