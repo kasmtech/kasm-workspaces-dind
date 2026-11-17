@@ -71,6 +71,9 @@ RUN \
   /tmp/s6-overlay-installer / && \
   echo "**** setup wizard ****" && \
   mkdir -p /wizard && \
+  if [ "${RELEASE_TYPE}" = "develop" ]; then \
+    KASM_VERSION=$(curl -sX GET https://kasm-ci.s3.amazonaws.com/dev-version.txt); \
+  fi; \
   if [ "${RELEASE_TYPE}" = "stable" ]; then \
     KASM_VERSION=$(curl -sX GET 'https://api.github.com/repos/kasmtech/kasm-install-wizard/releases/latest' \
     | jq -r '.name'); \
