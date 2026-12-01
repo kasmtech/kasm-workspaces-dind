@@ -3,6 +3,9 @@ FROM ubuntu:noble
 # Settings
 ARG OVERLAY_VERSION="v2.2.0.3"
 ARG RELEASE_TYPE="stable"
+# Kasm release installed by this image, and the install wizard tag it ships with
+ARG KASM_VERSION="develop"
+ARG WIZARD_VERSION="develop"
 ENV DOCKER_TLS_CERTDIR="" \
     NVIDIA_DRIVER_CAPABILITIES="compute,graphics,video,utility"
 
@@ -71,26 +74,29 @@ RUN \
   /tmp/s6-overlay-installer / && \
   echo "**** setup wizard ****" && \
   mkdir -p /wizard && \
-  if [ "${RELEASE_TYPE}" = "develop" ]; then \
-    KASM_VERSION=$(curl -sX GET https://kasm-ci.s3.amazonaws.com/dev-version.txt); \
-  fi; \
-  if [ "${RELEASE_TYPE}" = "stable" ]; then \
-    KASM_VERSION=$(curl -sX GET 'https://api.github.com/repos/kasmtech/kasm-install-wizard/releases/latest' \
-    | jq -r '.name'); \
-  fi; \
   echo "${KASM_VERSION}" > /version.txt && \
+  if [ "${RELEASE_TYPE}" = "develop" ]; then \
+    WIZARD_URL="https://github.com/kasmtech/kasm-install-wizard/archive/refs/heads/develop.tar.gz"; \
+  else \
+    WIZARD_URL="https://github.com/kasmtech/kasm-install-wizard/archive/refs/tags/${WIZARD_VERSION}.tar.gz"; \
+  fi && \
   curl -o \
     /tmp/wizard.tar.gz -L \
-    "https://github.com/kasmtech/kasm-install-wizard/archive/refs/tags/${KASM_VERSION}.tar.gz" && \
+    "${WIZARD_URL}" && \
   tar xf \
     /tmp/wizard.tar.gz -C \
     /wizard --strip-components=1 && \
   cd /wizard && \
   npm install && \
   echo "**** add installer ****" && \
+  if [ "${RELEASE_TYPE}" = "develop" ]; then \
+    KASM_URL="https://kasmweb-build-artifacts.s3.amazonaws.com/kasm_backend/branches/develop/kasm_workspaces_develop.tar.gz"; \
+  else \
+    KASM_URL="https://kasm-static-content.s3.amazonaws.com/kasm_release_${KASM_VERSION}.tar.gz"; \
+  fi && \
   curl -o \
     /tmp/kasm.tar.gz -L \
-    "https://kasm-static-content.s3.amazonaws.com/kasm_release_${KASM_VERSION}.tar.gz" && \
+    "${KASM_URL}" && \
   tar xf \
     /tmp/kasm.tar.gz -C \
     / && \
