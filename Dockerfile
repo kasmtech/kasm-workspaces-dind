@@ -2,7 +2,7 @@ FROM ubuntu:noble
 
 # Settings
 ARG OVERLAY_VERSION="v2.2.0.3"
-ARG RELEASE_TYPE="stable"
+ARG RELEASE_TYPE="develop"
 # Kasm release installed by this image, and the install wizard tag it ships with
 ARG KASM_VERSION="develop"
 ARG WIZARD_VERSION="develop"
@@ -80,7 +80,7 @@ RUN \
   else \
     WIZARD_URL="https://github.com/kasmtech/kasm-install-wizard/archive/refs/tags/${WIZARD_VERSION}.tar.gz"; \
   fi && \
-  curl -o \
+  curl -fo \
     /tmp/wizard.tar.gz -L \
     "${WIZARD_URL}" && \
   tar xf \
@@ -94,7 +94,7 @@ RUN \
   else \
     KASM_URL="https://kasm-static-content.s3.amazonaws.com/kasm_release_${KASM_VERSION}.tar.gz"; \
   fi && \
-  curl -o \
+  curl -fo \
     /tmp/kasm.tar.gz -L \
     "${KASM_URL}" && \
   tar xf \
