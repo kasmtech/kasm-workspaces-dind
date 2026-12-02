@@ -23,11 +23,12 @@ services:
     container_name: kasm
     environment:
       - KASM_PORT=443 #optional
-      - KASM_DNS=10.0.0.2 #see below
+      - KASM_DNS=10.0.0.2 #see DNS section below
       - DOCKER_HUB_USERNAME=USER #optional
       - DOCKER_HUB_PASSWORD=PASS #optional
     volumes:
       - /kasm/local/storage:/opt
+      - /run/systemd/resolve/resolv.conf:/run/systemd/resolve/resolv.conf:ro #see DNS section below
       - /path/to/profiles:/profiles #optional
       - /dev/input:/dev/input #optional
       - /run/udev/data:/run/udev/data #optional
