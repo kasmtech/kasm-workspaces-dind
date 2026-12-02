@@ -4,8 +4,8 @@ FROM ubuntu:noble
 ARG OVERLAY_VERSION="v2.2.0.3"
 ARG RELEASE_TYPE="develop"
 # Kasm release installed by this image, and the install wizard tag it ships with
-ARG KASM_VERSION="develop"
-ARG WIZARD_VERSION="develop"
+ARG KASM_VERSION="1.19.0"
+ARG WIZARD_VERSION="1.19.0.1"
 ENV DOCKER_TLS_CERTDIR="" \
     NVIDIA_DRIVER_CAPABILITIES="compute,graphics,video,utility"
 
@@ -87,6 +87,11 @@ RUN \
     /tmp/wizard.tar.gz -C \
     /wizard --strip-components=1 && \
   cd /wizard && \
+  if [ "${RELEASE_TYPE}" = "develop" ]; then \
+    # Always use the develop image tag for workspaces in develop builds
+    sed -i "s|^  return (compat.available_tags .*: 'develop';|  return 'develop';|" index.js && \
+    grep -q "^  return 'develop';" index.js; \
+  fi && \
   npm install && \
   echo "**** add installer ****" && \
   if [ "${RELEASE_TYPE}" = "develop" ]; then \
