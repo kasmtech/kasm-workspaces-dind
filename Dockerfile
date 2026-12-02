@@ -90,7 +90,10 @@ RUN \
   if [ "${RELEASE_TYPE}" = "develop" ]; then \
     # Always use the develop image tag for workspaces in develop builds
     sed -i "s|^  return (compat.available_tags .*: 'develop';|  return 'develop';|" index.js && \
-    grep -q "^  return 'develop';" index.js; \
+    grep -q "^  return 'develop';" index.js && \
+    # Develop backend renamed the Image.memory column to memory_bytes
+    sed -i "s|^      memory: 2768000000,|      memory_bytes: 2768000000,|" index.js && \
+    grep -q "^      memory_bytes: 2768000000," index.js; \
   fi && \
   npm install && \
   echo "**** add installer ****" && \
