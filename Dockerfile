@@ -93,7 +93,12 @@ RUN \
     grep -q "^  return 'develop';" index.js && \
     # Develop backend renamed the Image.memory column to memory_bytes
     sed -i "s|^      memory: 2768000000,|      memory_bytes: 2768000000,|" index.js && \
-    grep -q "^      memory_bytes: 2768000000," index.js; \
+    grep -q "^      memory_bytes: 2768000000," index.js && \
+    # Wizard appends -rolling to backend service image tags (including :dev and
+    # pinned third-party tags) on install and upgrade; develop must keep the
+    # tags declared in the backend compose files, so make it a no-op
+    sed -i "s|^async function appendRollingToServiceImages() {|&\n  return;|" index.js && \
+    grep -A1 "^async function appendRollingToServiceImages() {" index.js | grep -q "^  return;"; \
   fi && \
   npm install && \
   echo "**** add installer ****" && \
