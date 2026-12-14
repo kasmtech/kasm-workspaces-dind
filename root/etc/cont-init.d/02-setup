@@ -5,6 +5,30 @@ if [ ! -d "/opt/docker" ]; then
   mkdir -p /opt/docker
 fi
 
+# DNS for session containers
+# The Kasm sidecar network helper (nssetup) takes session DNS from this container's
+# resolv.conf and ignores loopback addresses. Under Docker/compose that file only lists the
+# embedded resolver (127.0.0.11), so sessions fail to get network configured. KASM_DNS (comma
+# separated IPs) supplies resolvers reachable from session containers. nssetup also reads
+# /run/systemd/resolve/resolv.conf first, so mounting the host's copy works without KASM_DNS.
+if [ -n "${KASM_DNS:-}" ]; then
+  dns_lines=""
+  IFS=',' read -r -a dns_servers <<< "${KASM_DNS}"
+  for dns in "${dns_servers[@]}"; do
+    dns="${dns// /}"
+    if [[ ! "${dns}" =~ ^[0-9A-Fa-f:.]+$ ]]; then
+      echo "ERROR: KASM_DNS entry '${dns}' is not an IP address" >&2
+      exit 1
+    fi
+    dns_lines+="nameserver ${dns}"$'\n'
+  done
+  # Write in place: resolv.conf is a bind mount and cannot be replaced
+  printf '%s' "${dns_lines}" > /etc/resolv.conf
+elif ! grep -hE '^nameserver[[:space:]]+' /run/systemd/resolve/resolv.conf /etc/resolv.conf 2>/dev/null | grep -qvE '^nameserver[[:space:]]+(127\.|::1$)'; then
+  echo "WARNING: no non-loopback DNS resolver found in /run/systemd/resolve/resolv.conf or /etc/resolv.conf, and KASM_DNS is not set." >&2
+  echo "WARNING: Sidecar-network workspaces will fail to start. Set KASM_DNS, or mount the host's /run/systemd/resolve/resolv.conf." >&2
+fi
+
 # Login to Dockerhub
 if [ ! -z "${DOCKER_HUB_USERNAME}" ]; then
   docker login --username $DOCKER_HUB_USERNAME --password $DOCKER_HUB_PASSWORD

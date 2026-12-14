@@ -2,7 +2,10 @@ FROM ubuntu:noble
 
 # Settings
 ARG OVERLAY_VERSION="v2.2.0.3"
-ARG RELEASE_TYPE="stable"
+ARG RELEASE_TYPE="develop"
+# Kasm release installed by this image, and the install wizard tag it ships with
+ARG KASM_VERSION="1.19.0"
+ARG WIZARD_VERSION="1.19.0.1"
 ENV DOCKER_TLS_CERTDIR="" \
     NVIDIA_DRIVER_CAPABILITIES="compute,graphics,video,utility"
 
@@ -71,23 +74,42 @@ RUN \
   /tmp/s6-overlay-installer / && \
   echo "**** setup wizard ****" && \
   mkdir -p /wizard && \
-  if [ "${RELEASE_TYPE}" = "stable" ]; then \
-    KASM_VERSION=$(curl -sX GET 'https://api.github.com/repos/kasmtech/kasm-install-wizard/releases/latest' \
-    | jq -r '.name'); \
-  fi; \
   echo "${KASM_VERSION}" > /version.txt && \
-  curl -o \
+  if [ "${RELEASE_TYPE}" = "develop" ]; then \
+    WIZARD_URL="https://github.com/kasmtech/kasm-install-wizard/archive/refs/heads/develop.tar.gz"; \
+  else \
+    WIZARD_URL="https://github.com/kasmtech/kasm-install-wizard/archive/refs/tags/${WIZARD_VERSION}.tar.gz"; \
+  fi && \
+  curl -fo \
     /tmp/wizard.tar.gz -L \
-    "https://github.com/kasmtech/kasm-install-wizard/archive/refs/tags/${KASM_VERSION}.tar.gz" && \
+    "${WIZARD_URL}" && \
   tar xf \
     /tmp/wizard.tar.gz -C \
     /wizard --strip-components=1 && \
   cd /wizard && \
+  if [ "${RELEASE_TYPE}" = "develop" ]; then \
+    # Always use the develop image tag for workspaces in develop builds
+    sed -i "s|^  return (compat.available_tags .*: 'develop';|  return 'develop';|" index.js && \
+    grep -q "^  return 'develop';" index.js && \
+    # Develop backend renamed the Image.memory column to memory_bytes
+    sed -i "s|^      memory: 2768000000,|      memory_bytes: 2768000000,|" index.js && \
+    grep -q "^      memory_bytes: 2768000000," index.js && \
+    # Wizard appends -rolling to backend service image tags (including :dev and
+    # pinned third-party tags) on install and upgrade; develop must keep the
+    # tags declared in the backend compose files, so make it a no-op
+    sed -i "s|^async function appendRollingToServiceImages() {|&\n  return;|" index.js && \
+    grep -A1 "^async function appendRollingToServiceImages() {" index.js | grep -q "^  return;"; \
+  fi && \
   npm install && \
   echo "**** add installer ****" && \
-  curl -o \
+  if [ "${RELEASE_TYPE}" = "develop" ]; then \
+    KASM_URL="https://kasmweb-build-artifacts.s3.amazonaws.com/kasm_backend/branches/develop/kasm_workspaces_develop.tar.gz"; \
+  else \
+    KASM_URL="https://kasm-static-content.s3.amazonaws.com/kasm_release_${KASM_VERSION}.tar.gz"; \
+  fi && \
+  curl -fo \
     /tmp/kasm.tar.gz -L \
-    "https://kasm-static-content.s3.amazonaws.com/kasm_release_${KASM_VERSION}.tar.gz" && \
+    "${KASM_URL}" && \
   tar xf \
     /tmp/kasm.tar.gz -C \
     / && \

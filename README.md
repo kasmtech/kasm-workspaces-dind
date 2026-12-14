@@ -23,10 +23,12 @@ services:
     container_name: kasm
     environment:
       - KASM_PORT=443 #optional
+      - KASM_DNS=10.0.0.2 #see DNS section below
       - DOCKER_HUB_USERNAME=USER #optional
       - DOCKER_HUB_PASSWORD=PASS #optional
     volumes:
       - /kasm/local/storage:/opt
+      - /run/systemd/resolve/resolv.conf:/run/systemd/resolve/resolv.conf:ro #see DNS section below
       - /path/to/profiles:/profiles #optional
       - /dev/input:/dev/input #optional
       - /run/udev/data:/run/udev/data #optional
@@ -43,6 +45,7 @@ docker run -d \
   --privileged \
   --name=kasm \
   -e KASM_PORT=443 `#optional` \
+  -e KASM_DNS=10.0.0.2 `#see below` \
   -e DOCKER_HUB_USERNAME=USER `#optional` \
   -e DOCKER_HUB_PASSWORD=PASS `#optional` \
   -p 443:443 \
@@ -63,9 +66,24 @@ docker run -d \
 | `-v /dev/input` | Optional for gamepad support. |
 | `-v /run/udev/data` | Optional for gamepad support. |
 | `-e KASM_PORT=443` | If not using port 443 this needs to be set to the port you are binding to (optional) |
+| `-e KASM_DNS=10.0.0.2` | Comma-separated DNS resolver IPs reachable from this container. Required when `/etc/resolv.conf` only lists `127.0.0.11` (any compose or user-defined Docker network); see below. |
 | `-e DOCKER_HUB_USERNAME=USER` | Dockerhub username for logging in on init (optional) |
 | `-e DOCKER_HUB_PASSWORD=PASS` | Dockerhub password for logging in on init (optional) |
 
+
+### DNS for workspaces
+
+Kasm's sidecar network (develop builds) copies DNS from this container's `/etc/resolv.conf` and skips loopback addresses. Under compose or any user-defined Docker network that file lists only `127.0.0.11`, so no resolver is found and the workspace's network interface is never configured. The proxy then logs `connect() failed (113: Host is unreachable)` to the workspace, and `/var/log/kasm-sidecar/network_sidecar.log` shows `Session without tunnel-provided DNS has no reachable resolvers.`
+
+Set `KASM_DNS` to one or more resolvers reachable from the container (for example your VPC or internal DNS server). The container replaces its `resolv.conf` with them at startup, and logs a warning if none is set and none is available.
+
+On a host running systemd-resolved (the Ubuntu default) you can skip `KASM_DNS` and mount the host's upstream resolver list instead. Kasm reads this file first:
+
+```
+-v /run/systemd/resolve/resolv.conf:/run/systemd/resolve/resolv.conf:ro
+```
+
+The file must exist on the host; if it doesn't, Docker creates an empty directory in its place and the mount breaks. Use `KASM_DNS` on hosts without systemd-resolved.
 
 ## First-run setup
 
